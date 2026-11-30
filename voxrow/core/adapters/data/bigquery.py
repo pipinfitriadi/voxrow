@@ -56,7 +56,6 @@ class BigqueryDataAdapter(AbstractDataPort):
         )
         type_adapter: TypeAdapter = TypeAdapter(value_objects.BigqueryDestination)
         table: Table = Table(table_ref)
-        table.require_partition_filter = destination.require_partition_filter
 
         if (
             isinstance(data, AnyUrl) and data.scheme == value_objects.Boto3Scheme.gs
@@ -90,9 +89,13 @@ class BigqueryDataAdapter(AbstractDataPort):
                 write_disposition=destination.write_disposition,
                 **{
                     key: value
-                    for key, value in type_adapter.dump_python(
-                        destination, warnings=False
-                    ).items()
+                    for key, value in {
+                        **destination.__dict__,
+                        **type_adapter.dump_python(
+                            destination,
+                            warnings=False,
+                        ),
+                    }.items()
                     if key not in type_adapter.core_schema["schema"]["fields"]
                 },
             ),

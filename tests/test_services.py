@@ -18,8 +18,8 @@ import pytest
 from anyio import Path
 from duckdb import DuckDBPyConnection
 from google.cloud.bigquery import Client as BigqueryClient
+from google.cloud.bigquery import Encoding, TimePartitioning, TimePartitioningType
 from google.cloud.bigquery import SourceFormat as BigquerySourceFormat
-from google.cloud.bigquery import TimePartitioning, TimePartitioningType
 from obs import ObsClient
 from pandas.testing import assert_frame_equal
 from pydantic import (
@@ -231,6 +231,9 @@ class TestHandlersEtl:
         ):
             assert data.read() == fake_message_bytes
 
+    @pytest.mark.filterwarnings(
+        "ignore::PendingDeprecationWarning:google.cloud.bigquery.table"
+    )
     @pytest.mark.asyncio
     async def test_bigquery(  # noqa: PLR0913,PLR0917
         self,
@@ -256,6 +259,17 @@ class TestHandlersEtl:
                 f"Loaded into Google BigQuery '{fake_google_project_id}.{fake_dataset}.{fake_table}': 1 row",  # noqa: E501
             ),
         )
+        schema: list = [
+            value_objects.BigqquerySchemaField("date", "DATE", "REQUIRED"),
+            value_objects.BigqquerySchemaField("a", "INTEGER"),
+            {
+                "name": "b",
+                "mode": "REQUIRED",
+                "type": "STRING",
+                "description": "",
+                "fields": [],
+            },
+        ]
 
         with uow(
             source=value_objects.BigquerySource(
@@ -273,17 +287,7 @@ class TestHandlersEtl:
                     fake_google_project_id,
                     fake_dataset,
                     fake_table,
-                    schema=[
-                        value_objects.BigqquerySchemaField("date", "DATE", "REQUIRED"),
-                        value_objects.BigqquerySchemaField("a", "INTEGER"),
-                        {
-                            "name": "b",
-                            "mode": "REQUIRED",
-                            "type": "STRING",
-                            "description": "",
-                            "fields": [],
-                        },
-                    ],
+                    schema=schema,
                 ),
             ),
         )
@@ -304,17 +308,19 @@ class TestHandlersEtl:
                     fake_google_project_id,
                     fake_dataset,
                     fake_table,
-                    write_disposition="WRITE_APPEND",
+                    schema=schema,
+                    write_disposition="WRITE_TRUNCATE",
                     source_format=BigquerySourceFormat.CSV,
                     skip_leading_rows=1,
                     field_delimiter=value_objects.CSV_DELIMITERS["COMMA"],
                     max_bad_records=0,
                     allow_quoted_newlines=True,
                     allow_jagged_rows=True,
-                    encoding="UTF8",
+                    encoding=Encoding.UTF_8,
                     time_partitioning=TimePartitioning(
                         type_=TimePartitioningType.DAY,
                         field="date",
+                        require_partition_filter=True,
                     ),
                 ),
             ),

@@ -432,7 +432,6 @@ class BigqueryDestination(Destination):
     table: str
     schema: Sequence[BigqueryDictSchemaField | BigqquerySchemaField] | None = None
     write_disposition: WriteDisposition = "WRITE_APPEND"
-    require_partition_filter: bool = False
 
 
 @dataclass(frozen=True)
