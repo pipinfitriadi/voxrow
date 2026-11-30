@@ -18,6 +18,8 @@ import pytest
 from anyio import Path
 from duckdb import DuckDBPyConnection
 from google.cloud.bigquery import Client as BigqueryClient
+from google.cloud.bigquery import SourceFormat as BigquerySourceFormat
+from google.cloud.bigquery import TimePartitioning, TimePartitioningType
 from obs import ObsClient
 from pandas.testing import assert_frame_equal
 from pydantic import (
@@ -80,6 +82,7 @@ def mock_bigquery(
         MagicMock(
             return_value=MagicMock(
                 spec=BigqueryClient,
+                load_table_from_uri=MagicMock(return_value=MagicMock(output_rows=1)),
                 load_table_from_json=MagicMock(return_value=MagicMock(output_rows=1)),
                 query=MagicMock(
                     return_value=MagicMock(
@@ -229,9 +232,11 @@ class TestHandlersEtl:
             assert data.read() == fake_message_bytes
 
     @pytest.mark.asyncio
-    async def test_bigquery(
+    async def test_bigquery(  # noqa: PLR0913,PLR0917
         self,
         caplog: pytest.LogCaptureFixture,
+        fake_bucket: str,
+        fake_blob: str,
         fake_bigquery_records: tuple[dict, ...],
         fake_google_project_id: str,
         fake_google_service_account_file: FilePath,
@@ -245,8 +250,18 @@ class TestHandlersEtl:
         )
         fake_dataset: str = "dataset"
         fake_table: str = "table"
+        fake_logs: tuple = (
+            (
+                logging.INFO,
+                f"Loaded into Google BigQuery '{fake_google_project_id}.{fake_dataset}.{fake_table}': 1 row",  # noqa: E501
+            ),
+        )
 
-        with uow(source=value_objects.BigquerySource("SELECT 1 AS a, 'b' AS b;")):
+        with uow(
+            source=value_objects.BigquerySource(
+                "SELECT '2026-11-11' AS date, 1 AS a, 'b' AS b;"
+            )
+        ):
             result: tuple = tuple(uow.data.extract(source=uow.source))
 
             assert result == fake_bigquery_records
@@ -259,6 +274,7 @@ class TestHandlersEtl:
                     fake_dataset,
                     fake_table,
                     schema=[
+                        value_objects.BigqquerySchemaField("date", "DATE", "REQUIRED"),
                         value_objects.BigqquerySchemaField("a", "INTEGER"),
                         {
                             "name": "b",
@@ -272,11 +288,41 @@ class TestHandlersEtl:
             ),
         )
 
-        assert tuple((record.levelno, record.message) for record in caplog.records) == (
-            (
-                logging.INFO,
-                f"Loaded into Google BigQuery '{fake_google_project_id}.{fake_dataset}.{fake_table}': 1 row",  # noqa: E501
+        assert (
+            tuple((record.levelno, record.message) for record in caplog.records)
+            == fake_logs
+        )
+
+        caplog.clear()
+
+        await handlers.etl(
+            source=[
+                AnyUrl(f"{value_objects.Boto3Scheme.gs}://{fake_bucket}/{fake_blob}"),
+            ],
+            destination=uow(
+                destination=value_objects.BigqueryDestination(
+                    fake_google_project_id,
+                    fake_dataset,
+                    fake_table,
+                    write_disposition="WRITE_APPEND",
+                    source_format=BigquerySourceFormat.CSV,
+                    skip_leading_rows=1,
+                    field_delimiter=value_objects.CSV_DELIMITERS["COMMA"],
+                    max_bad_records=0,
+                    allow_quoted_newlines=True,
+                    allow_jagged_rows=True,
+                    encoding="UTF8",
+                    time_partitioning=TimePartitioning(
+                        type_=TimePartitioningType.DAY,
+                        field="date",
+                    ),
+                ),
             ),
+        )
+
+        assert (
+            tuple((record.levelno, record.message) for record in caplog.records)
+            == fake_logs
         )
 
     @pytest.mark.asyncio

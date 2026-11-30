@@ -119,7 +119,10 @@ def fake_blob() -> str:
 
 @pytest.fixture
 def fake_data() -> value_objects.Data:
-    return (dict(a="1", b="abc"), dict(a="2", b="def"))
+    return (
+        dict(date="2026-11-11", a="1", b="abc"),
+        dict(date="2026-12-12", a="2", b="def"),
+    )
 
 
 @pytest.fixture

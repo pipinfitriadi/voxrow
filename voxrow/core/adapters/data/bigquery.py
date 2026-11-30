@@ -7,7 +7,8 @@
 # Written by Pipin Fitriadi <pipinfitriadi@gmail.com>, 18 May 2026
 
 import logging
-from typing import TYPE_CHECKING
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Callable
 
 from google.cloud.bigquery import (
     Client,
@@ -16,7 +17,7 @@ from google.cloud.bigquery import (
     QueryJob,
     Table,
 )
-from pydantic import PositiveInt, validate_call
+from pydantic import AnyUrl, PositiveInt, TypeAdapter, validate_call
 from pydantic.dataclasses import dataclass
 
 from ...domain import value_objects
@@ -53,9 +54,30 @@ class BigqueryDataAdapter(AbstractDataPort):
         table_ref: str = (
             f"{destination.project}.{destination.dataset}.{destination.table}"
         )
-        job: LoadJob = self.client.load_table_from_json(
+        type_adapter: TypeAdapter = TypeAdapter(value_objects.BigqueryDestination)
+        table: Table = Table(table_ref)
+        table.require_partition_filter = destination.require_partition_filter
+
+        if (
+            isinstance(data, AnyUrl) and data.scheme == value_objects.Boto3Scheme.gs
+        ) or (
+            isinstance(data, Sequence)
+            and len(data) > 0
+            and isinstance(data[0], AnyUrl)
+            and data[0].scheme == value_objects.Boto3Scheme.gs
+        ):
+            func_load_table: Callable = self.client.load_table_from_uri
+            data: str | tuple[str, ...] = (
+                str(data)
+                if isinstance(data, AnyUrl)
+                else tuple(str(uri) for uri in data)
+            )
+        else:
+            func_load_table: Callable = self.client.load_table_from_json
+
+        job: LoadJob = func_load_table(
             data,
-            Table(table_ref),
+            table,
             job_config=LoadJobConfig(
                 schema=(
                     tuple(
@@ -66,6 +88,13 @@ class BigqueryDataAdapter(AbstractDataPort):
                     else None
                 ),
                 write_disposition=destination.write_disposition,
+                **{
+                    key: value
+                    for key, value in type_adapter.dump_python(
+                        destination, warnings=False
+                    ).items()
+                    if key not in type_adapter.core_schema["schema"]["fields"]
+                },
             ),
         )
 

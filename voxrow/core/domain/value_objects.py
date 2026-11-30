@@ -425,13 +425,14 @@ class Source: ...
 # --------------------------------------------------------------------------------------
 
 
-@dataclass(config=CONFIG_DICT, frozen=True)
+@dataclass(config=ConfigDict(arbitrary_types_allowed=True, extra="allow"), frozen=True)
 class BigqueryDestination(Destination):
     project: str
     dataset: str
     table: str
     schema: Sequence[BigqueryDictSchemaField | BigqquerySchemaField] | None = None
     write_disposition: WriteDisposition = "WRITE_APPEND"
+    require_partition_filter: bool = False
 
 
 @dataclass(frozen=True)
