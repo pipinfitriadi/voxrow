@@ -20,11 +20,13 @@ TEST_DATA_BYTES: bytes = str(TEST_DATA).encode(value_objects.ENCODING)
 TEST_DATA_JSON: str = "[1, 2, 3]"
 
 
+# Fixtures
 @pytest.fixture
 def fake_gzip() -> bytes:
     return gzip.compress(TEST_DATA_BYTES, compresslevel=9)
 
 
+# Tests
 class TestDomainServices:
     def test_functions(self) -> None:
         assert isinstance(domain_services.today(), date)
@@ -32,11 +34,11 @@ class TestDomainServices:
 
     def test_csv(
         self,
-        test_files_dir: DirectoryPath,
+        dir_test_files: DirectoryPath,
         fake_data: value_objects.Data,
     ) -> None:
-        csv_with_header: FilePath = test_files_dir / "with-header.csv"
-        csv_without_header: FilePath = test_files_dir / "without-header.csv"
+        csv_with_header: FilePath = dir_test_files / "with-header.csv"
+        csv_without_header: FilePath = dir_test_files / "without-header.csv"
         delimiter: str = "SEMICOLON"
         has_header: bool = False
 

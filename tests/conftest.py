@@ -25,6 +25,85 @@ from voxrow.core.adapters.utils.database import sqlmodel
 from voxrow.core.domain import domain_services, value_objects
 
 
+# Fixtures
+@pytest.fixture
+def dir_test_files() -> DirectoryPath:
+    return DirectoryPath("tests") / "files"
+
+
+@pytest.fixture
+def fake_blob() -> str:
+    return "directory/with-header.csv"
+
+
+@pytest.fixture
+def fake_boto3_credential() -> value_objects.Boto3Credential:
+    return value_objects.Boto3Credential(
+        "https://123.r2.cloudflarestorage.com",
+        "123",
+        "123",
+    )
+
+
+@pytest.fixture
+def fake_bucket() -> str:
+    return "examplebucket"
+
+
+@pytest.fixture
+def fake_data() -> value_objects.Data:
+    return (
+        dict(date="2026-11-11", a="1", b="abc"),
+        dict(date="2026-12-12", a="2", b="def"),
+    )
+
+
+@pytest.fixture
+def fake_db_dsn(tmp_path: DirectoryPath) -> value_objects.DatabaseType:
+    return AnyUrl(f"sqlite:///{tmp_path}/database.sqlite3")
+
+
+@pytest.fixture
+def fake_db_engine(fake_db_dsn: value_objects.DatabaseType) -> Engine:
+    return sqlmodel.get_db_engine(fake_db_dsn)
+
+
+@pytest.fixture
+def fake_duckdb_conn() -> DuckDBPyConnection:
+    return connect()
+
+
+@pytest.fixture
+def fake_google_project_id() -> str:
+    return "project-id"
+
+
+@pytest.fixture
+def fake_google_service_account_file(dir_test_files: DirectoryPath) -> FilePath:
+    return dir_test_files / "google" / "service_account.json"
+
+
+@pytest.fixture
+def fake_message() -> str:
+    return "Test"
+
+
+@pytest.fixture
+def fake_message_bytes(fake_message: str) -> bytes:
+    return fake_message.encode()
+
+
+@pytest.fixture
+def fake_pandas_dataframe(fake_data: value_objects.Data) -> pd.DataFrame:
+    return pd.DataFrame(fake_data)
+
+
+@pytest.fixture
+def fake_parquet_bytes(fake_data: value_objects.Data) -> BytesIO:
+    with domain_services.dumps_to_parquet(fake_data) as buffer:
+        yield buffer
+
+
 # Mocks
 @pytest.fixture
 def mock_boto3(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -65,14 +144,14 @@ def mock_google_service_account(monkeypatch: pytest.MonkeyPatch) -> None:
 def mock_gcs(
     fake_bucket: str,
     fake_blob: str,
-    test_files_dir: DirectoryPath,
+    dir_test_files: DirectoryPath,
     monkeypatch: pytest.MonkeyPatch,
     mock_google_service_account: Callable,  # noqa: ARG001
 ) -> None:
     mock_blob: MagicMock = MagicMock(
         spec=Blob,
         content_type=value_objects.ContentType.csv,
-        open=(test_files_dir / "with-header.csv").open,
+        open=(dir_test_files / "with-header.csv").open,
     )
 
     mock_blob.configure_mock(name=fake_blob, bucket=fake_bucket)
@@ -91,81 +170,3 @@ def mock_gcs(
             )
         ),
     )
-
-
-@pytest.fixture
-def test_files_dir() -> DirectoryPath:
-    return DirectoryPath("tests") / "files"
-
-
-@pytest.fixture
-def fake_boto3_credential() -> value_objects.Boto3Credential:
-    return value_objects.Boto3Credential(
-        "https://123.r2.cloudflarestorage.com",
-        "123",
-        "123",
-    )
-
-
-@pytest.fixture
-def fake_bucket() -> str:
-    return "examplebucket"
-
-
-@pytest.fixture
-def fake_blob() -> str:
-    return "directory/with-header.csv"
-
-
-@pytest.fixture
-def fake_data() -> value_objects.Data:
-    return (
-        dict(date="2026-11-11", a="1", b="abc"),
-        dict(date="2026-12-12", a="2", b="def"),
-    )
-
-
-@pytest.fixture
-def fake_pandas_dataframe(fake_data: value_objects.Data) -> pd.DataFrame:
-    return pd.DataFrame(fake_data)
-
-
-@pytest.fixture
-def fake_parquet_bytes(fake_data: value_objects.Data) -> BytesIO:
-    with domain_services.dumps_to_parquet(fake_data) as buffer:
-        yield buffer
-
-
-@pytest.fixture
-def fake_duckdb_conn() -> DuckDBPyConnection:
-    return connect()
-
-
-@pytest.fixture
-def fake_db_dsn(tmp_path: DirectoryPath) -> value_objects.DatabaseType:
-    return AnyUrl(f"sqlite:///{tmp_path}/database.sqlite3")
-
-
-@pytest.fixture
-def fake_db_engine(fake_db_dsn: value_objects.DatabaseType) -> Engine:
-    return sqlmodel.get_db_engine(fake_db_dsn)
-
-
-@pytest.fixture
-def fake_google_project_id() -> str:
-    return "project-id"
-
-
-@pytest.fixture
-def fake_google_service_account_file(test_files_dir: DirectoryPath) -> FilePath:
-    return test_files_dir / "google" / "service_account.json"
-
-
-@pytest.fixture
-def fake_message() -> str:
-    return "Test"
-
-
-@pytest.fixture
-def fake_message_bytes(fake_message: str) -> bytes:
-    return fake_message.encode()

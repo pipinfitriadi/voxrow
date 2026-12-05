@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from rich.console import Console
 
 
+# Fixtures
 @pytest.fixture
 def fake_env_file(tmp_path: DirectoryPath) -> FilePath:
     env_file: FilePath = tmp_path / ".env"
@@ -34,6 +35,21 @@ def fake_env_file(tmp_path: DirectoryPath) -> FilePath:
     env_file.write_text(data="")
 
     return env_file
+
+
+@validate_call(config=value_objects.CONFIG_DICT, validate_return=True)
+def fake_typer_add_tasks(
+    app: Typer,
+    /,
+    *tasks: tasks.Task,
+    html_file_for_error: Path,
+) -> None:
+    typer.add_tasks(app, *tasks)
+
+    app.registered_commands = [
+        fake_typer_callback_with_log(command, html_file_for_error=html_file_for_error)
+        for command in app.registered_commands
+    ]
 
 
 @validate_call(config=value_objects.CONFIG_DICT, validate_return=True)
@@ -72,21 +88,7 @@ def fake_typer_callback_with_log(
     return command
 
 
-@validate_call(config=value_objects.CONFIG_DICT, validate_return=True)
-def fake_typer_add_tasks(
-    app: Typer,
-    /,
-    *tasks: tasks.Task,
-    html_file_for_error: Path,
-) -> None:
-    typer.add_tasks(app, *tasks)
-
-    app.registered_commands = [
-        fake_typer_callback_with_log(command, html_file_for_error=html_file_for_error)
-        for command in app.registered_commands
-    ]
-
-
+# Tests
 class TestTyper:
     app: Typer
     runner: CliRunner

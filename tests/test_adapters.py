@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 @pytest.fixture
 def mock_salesforce(
     monkeypatch: pytest.MonkeyPatch,
-    test_files_dir: DirectoryPath,
+    dir_test_files: DirectoryPath,
 ) -> None:
     monkeypatch.setattr(
         "voxrow.core.adapters.data.httpx.get",
@@ -47,7 +47,7 @@ def mock_salesforce(
                         json=MagicMock(
                             return_value=domain_services.loads_from_json(
                                 (
-                                    test_files_dir
+                                    dir_test_files
                                     / "salesforce"
                                     / "query_job"
                                     / "info"
@@ -62,7 +62,7 @@ def mock_salesforce(
                     MagicMock(
                         headers=domain_services.loads_from_json(
                             (
-                                test_files_dir
+                                dir_test_files
                                 / "salesforce"
                                 / "query_job"
                                 / "result"
@@ -71,7 +71,7 @@ def mock_salesforce(
                             ).read_text()
                         ),
                         text=(
-                            test_files_dir
+                            dir_test_files
                             / "salesforce"
                             / "query_job"
                             / "result"
@@ -86,7 +86,7 @@ def mock_salesforce(
                         json=MagicMock(
                             return_value=domain_services.loads_from_json(
                                 (
-                                    test_files_dir
+                                    dir_test_files
                                     / "salesforce"
                                     / "query_job"
                                     / "all_info"
@@ -119,7 +119,7 @@ def mock_salesforce(
                         json=MagicMock(
                             return_value=domain_services.loads_from_json(
                                 (
-                                    test_files_dir
+                                    dir_test_files
                                     / "salesforce"
                                     / "query_job"
                                     / "info"
@@ -139,12 +139,13 @@ def mock_salesforce(
     )
 
 
+# Tests
 class TestApi:
     @pytest.mark.asyncio
     async def test_salesforce(
         self,
         caplog: pytest.LogCaptureFixture,
-        test_files_dir: DirectoryPath,
+        dir_test_files: DirectoryPath,
         tmp_path: DirectoryPath,
         mock_salesforce: Callable,  # noqa: ARG002
     ) -> None:
@@ -224,7 +225,7 @@ class TestApi:
 
         assert (
             file.read_text()
-            == (test_files_dir / "salesforce" / "query_job" / filename).read_text()
+            == (dir_test_files / "salesforce" / "query_job" / filename).read_text()
         )
 
 

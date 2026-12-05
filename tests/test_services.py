@@ -97,7 +97,7 @@ def mock_bigquery(
 
 
 @pytest.fixture
-def mock_httpx(test_files_dir: DirectoryPath, monkeypatch: pytest.MonkeyPatch) -> None:
+def mock_httpx(dir_test_files: DirectoryPath, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "voxrow.core.adapters.data.httpx.get",
         MagicMock(
@@ -105,7 +105,7 @@ def mock_httpx(test_files_dir: DirectoryPath, monkeypatch: pytest.MonkeyPatch) -
                 json=MagicMock(
                     return_value=domain_services.loads_from_json(
                         (
-                            test_files_dir / "jsonplaceholder" / "users" / "get.json"
+                            dir_test_files / "jsonplaceholder" / "users" / "get.json"
                         ).read_text()
                     ),
                 ),
@@ -407,7 +407,7 @@ class TestHandlersEtl:
         fake_data: value_objects.Data,
         fake_google_project_id: str,
         fake_google_service_account_file: FilePath,
-        test_files_dir: DirectoryPath,
+        dir_test_files: DirectoryPath,
         mock_gcs: Callable,  # noqa: ARG002
     ) -> None:
         uow: gcs.GcsDataUnitOfWork = gcs.GcsDataUnitOfWork(
@@ -432,7 +432,7 @@ class TestHandlersEtl:
         with uow(source=value_objects.GcsSource(fake_blob, fake_bucket)):
             assert (
                 uow.data.extract(source=uow.source).read()
-                == (test_files_dir / "with-header.csv").read_text()
+                == (dir_test_files / "with-header.csv").read_text()
             )
 
     def test_httpx(self, mock_httpx: Callable) -> None:  # noqa: ARG002
