@@ -242,10 +242,10 @@ class TestTyper:
         assert result.exit_code != 0
         assert (tmp_path / "error.html").is_file()
 
-    def test_help(self, fake_env_file: FilePath) -> None:
+    def test_help(self) -> None:
         result: Result = self.runner.invoke(
             self.app,
-            ["--log-width", "50", fake_env_file.as_posix(), "--help"],
+            ["--log-width", "50", "--help"],
         )
 
         assert result.stderr == ""
