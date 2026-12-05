@@ -16,7 +16,6 @@ import minify_html
 import pytest
 from pydantic import DirectoryPath, FilePath, PositiveInt, validate_call
 from typer import Context, Typer
-from typer.core import TyperGroup
 from typer.models import CommandInfo
 from typer.testing import CliRunner, Result
 
@@ -97,12 +96,8 @@ class TestTyper:
 
     @pytest.fixture(autouse=True)
     def setup(self, fake_message: str, tmp_path: DirectoryPath) -> None:
-        class AlphabeticalGroup(TyperGroup):
-            def list_commands(self, ctx: Context) -> list[str]:  # noqa: ARG002
-                return sorted(self.commands)
-
         self.app = Typer(
-            cls=AlphabeticalGroup,
+            cls=typer.AlphabeticalGroup,
             no_args_is_help=True,
             rich_markup_mode="markdown",
         )

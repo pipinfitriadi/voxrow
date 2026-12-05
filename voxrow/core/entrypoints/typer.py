@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 from pydantic import NonNegativeInt, validate_call
 from rich.rule import Rule
 from typer import Argument, Context, Option, Typer
+from typer.core import TyperGroup
 
 from ..adapters.tasks import Task
 from ..domain import domain_services, value_objects
@@ -26,6 +27,11 @@ LogLevelType: TypeAlias = Annotated[
     Literal[*value_objects.LogLevel._member_names_],
     Option(case_sensitive=False),
 ]
+
+
+class AlphabeticalGroup(TyperGroup):
+    def list_commands(self, ctx: Context) -> list[str]:  # noqa: ARG002
+        return sorted(self.commands)
 
 
 @validate_call
