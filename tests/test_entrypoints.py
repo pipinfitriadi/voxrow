@@ -16,6 +16,7 @@ import minify_html
 import pytest
 from pydantic import DirectoryPath, FilePath, PositiveInt, validate_call
 from typer import Context, Typer
+from typer.core import TyperGroup
 from typer.models import CommandInfo
 from typer.testing import CliRunner, Result
 
@@ -43,8 +44,9 @@ def fake_typer_add_tasks(
     /,
     *tasks: tasks.Task,
     html_file_for_error: Path,
+    **kwargs: value_objects.Kwargs,
 ) -> None:
-    typer.add_tasks(app, *tasks)
+    typer.add_tasks(app, *tasks, **kwargs)
 
     app.registered_commands = [
         fake_typer_callback_with_log(command, html_file_for_error=html_file_for_error)
@@ -95,9 +97,18 @@ class TestTyper:
 
     @pytest.fixture(autouse=True)
     def setup(self, fake_message: str, tmp_path: DirectoryPath) -> None:
+        class AlphabeticalGroup(TyperGroup):
+            def list_commands(self, ctx: Context) -> list[str]:  # noqa: ARG002
+                return sorted(self.commands)
+
+        self.app = Typer(
+            cls=AlphabeticalGroup,
+            no_args_is_help=True,
+            rich_markup_mode="markdown",
+        )
         self.runner = CliRunner()
-        self.app = Typer(no_args_is_help=True, rich_markup_mode="markdown")
         logger: logging.Logger = logging.getLogger(__name__)
+        error_file: Path = tmp_path / "error.html"
 
         @self.app.callback()
         def callback(
@@ -149,8 +160,32 @@ class TestTyper:
             command,
             async_command,
             command_shouldbe_failed,
-            html_file_for_error=tmp_path / "error.html",
+            html_file_for_error=error_file,
+            rich_help_panel="Success",
         )
+        fake_typer_add_tasks(
+            self.app,
+            command_shouldbe_failed,
+            html_file_for_error=error_file,
+            rich_help_panel="Fail",
+        )
+
+    def test_async_command(
+        self,
+        caplog: pytest.LogCaptureFixture,
+        fake_env_file: FilePath,
+        tmp_path: DirectoryPath,
+    ) -> None:
+        result: Result = self.runner.invoke(
+            self.app,
+            [fake_env_file.as_posix(), "async_command", "2", "3"],
+        )
+
+        assert tuple((record.levelno, record.message) for record in caplog.records) == (
+            (logging.INFO, "2, 1, 3"),
+        )
+        assert result.exit_code == 0
+        assert not (tmp_path / "error.html").is_file()
 
     def test_command(
         self,
@@ -195,23 +230,6 @@ class TestTyper:
         ):
             assert test_word in log_line
 
-    def test_async_command(
-        self,
-        caplog: pytest.LogCaptureFixture,
-        fake_env_file: FilePath,
-        tmp_path: DirectoryPath,
-    ) -> None:
-        result: Result = self.runner.invoke(
-            self.app,
-            [fake_env_file.as_posix(), "async_command", "2", "3"],
-        )
-
-        assert tuple((record.levelno, record.message) for record in caplog.records) == (
-            (logging.INFO, "2, 1, 3"),
-        )
-        assert result.exit_code == 0
-        assert not (tmp_path / "error.html").is_file()
-
     def test_command_shouldbe_failed(
         self,
         caplog: pytest.LogCaptureFixture,
@@ -220,7 +238,7 @@ class TestTyper:
     ) -> None:
         result: Result = self.runner.invoke(
             self.app,
-            ["--log-width", "100", fake_env_file.as_posix(), "command_shouldbe_failed"],
+            [fake_env_file.as_posix(), "command_shouldbe_failed"],
         )
 
         assert tuple((record.levelno, record.message) for record in caplog.records) == (
@@ -228,3 +246,14 @@ class TestTyper:
         )
         assert result.exit_code != 0
         assert (tmp_path / "error.html").is_file()
+
+    def test_help(self, fake_env_file: FilePath) -> None:
+        result: Result = self.runner.invoke(
+            self.app,
+            ["--log-width", "50", fake_env_file.as_posix(), "--help"],
+        )
+
+        assert result.stderr == ""
+        assert "Success" in result.stdout
+        assert "Fail" in result.stdout
+        assert result.exit_code == 0
